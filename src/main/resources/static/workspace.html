@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collaboration Workspace</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+    
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .workspace-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr 350px;
+            gap: 1.5rem;
+            height: calc(100vh - 100px);
+            margin-top: 2rem;
+            transition: grid-template-columns 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        /* Collapsed states */
+        .workspace-layout.left-collapsed  { grid-template-columns: 44px 1fr 350px; }
+        .workspace-layout.right-collapsed { grid-template-columns: 350px 1fr 44px; }
+        .workspace-layout.both-collapsed  { grid-template-columns: 44px 1fr 44px; }
+
+        .ws-panel {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 1.5rem;
+            transition: padding 0.35s ease;
+            position: relative;
+        }
+        .ws-panel h3 {
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Toggle button */
+        .panel-toggle {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+            transition: background 0.2s, transform 0.35s;
+            line-height: 1;
+        }
+        .panel-toggle:hover { background: rgba(255,255,255,0.15); }
+
+        /* Panel header row */
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+        .panel-header h3 { border: none; margin: 0; padding: 0; white-space: nowrap; }
+
+        /* Collapsed panel — show only a vertical strip with rotated title */
+        .ws-panel.collapsed {
+            padding: 0.5rem 0;
+            align-items: center;
+        }
+        .ws-panel.collapsed .panel-content,
+        .ws-panel.collapsed .panel-header h3 {
+            display: none;
+        }
+        .ws-panel.collapsed .panel-header {
+            flex-direction: column;
+            border: none;
+            margin: 0;
+            padding: 0.5rem 0;
+            justify-content: flex-start;
+            gap: 1rem;
+            height: 100%;
+        }
+        .ws-panel.collapsed .panel-toggle { transform: rotate(90deg); }
+        .collapsed-label {
+            display: none;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            transform: rotate(180deg);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+            letter-spacing: 0.05em;
+            margin-top: 0.5rem;
+        }
+        .ws-panel.collapsed .collapsed-label { display: block; }
+
+        /* Chat Panel */
+        .ws-chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 1rem;
+            padding-right: 0.5rem;
+        }
+        .ws-chat-input { display: flex; gap: 0.5rem; }
+
+        /* Editor Panel */
+        .ws-notes-editor {
+            flex: 1;
+            width: 100%;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+        }
+        .CodeMirror {
+            flex: 1;
+            height: auto;
+            border-radius: 8px 8px 0 0;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .ws-output-terminal {
+            height: 150px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+            padding: 0.5rem;
+            border-radius: 0 0 8px 8px;
+            border-top: 1px solid #333;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+    </style>
+
+</head>
+<body>
+    <div class="background-elements">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <nav class="navbar glass-panel">
+        <div class="logo">Dev<span>Collab</span> Workspace</div>
+        <ul class="nav-links">
+            <li><a href="index.html">Back to Dashboard</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <div class="workspace-layout">
+            <!-- Panel 1: Project Details -->
+            <div class="ws-panel glass-panel" id="panel-left">
+                <div class="panel-header">
+                    <h3>Project Details</h3>
+                    <button class="panel-toggle" id="toggle-left" title="Collapse panel">☰</button>
+                </div>
+                <span class="collapsed-label">Project Details</span>
+                <div class="panel-content" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+                    <h4 id="ws-title" style="color:var(--primary); margin-bottom: 0.5rem;">Loading...</h4>
+                    <p id="ws-desc" style="font-size: 0.9rem; color:var(--text-muted); margin-bottom: 1rem;"></p>
+                    
+                    <div style="margin-bottom: 1rem;">
+                        <strong>Required Skills:</strong>
+                        <div id="ws-skills" class="skill-tags" style="margin-top: 0.5rem;"></div>
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <strong>Links:</strong>
+                        <div id="ws-links" style="margin-top: 0.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;"></div>
+                    </div>
+                    
+                    <div style="margin-bottom: 1rem;">
+                        <strong>Creator:</strong>
+                        <p id="ws-creator" style="color:var(--primary);"></p>
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <strong style="display:block; margin-bottom:0.5rem;">Team Members:</strong>
+                        <div id="ws-members" style="display:flex; flex-direction:column; gap:0.4rem;"></div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Panel 2: Shared Editor -->
+            <div class="ws-panel glass-panel" style="flex:2;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem; margin-bottom: 1rem;">
+                    <h3 style="border: none; margin: 0; padding: 0;">Shared Code Editor</h3>
+                    <div style="display: flex; gap: 0.5rem; align-items:center;">
+                        <button id="btn-run-code" class="btn primary-btn" style="padding: 0.2rem 0.6rem; font-size: 0.8rem; background: #10b981;">Run Code</button>
+                        <select id="editor-lang" style="padding: 0.2rem 0.5rem; background: #2b2b2b; color: white; border: 1px solid var(--glass-border); border-radius: 4px; outline: none;">
+                            <option value="javascript">JavaScript</option>
+                            <option value="text/x-java">Java</option>
+                            <option value="python">Python</option>
+                            <option value="xml">HTML/XML</option>
+                        </select>
+                        <button id="btn-fullscreen" title="Toggle fullscreen editor" style="background:rgba(255,255,255,0.08); border:1px solid var(--glass-border); color:white; width:30px; height:30px; border-radius:6px; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center;">⛶</button>
+                    </div>
+                </div>
+                <div class="ws-notes-editor" style="margin-bottom: 0;">
+                    <textarea id="ws-notes"></textarea>
+                    <div id="ws-output" class="ws-output-terminal">Output will appear here...</div>
+                </div>
+                <button id="btn-save-notes" class="btn secondary-btn w-100" style="margin-top: 1rem;">Save Code</button>
+            </div>
+
+            <!-- Panel 3: Project Group Chat -->
+            <div class="ws-panel glass-panel" id="panel-right">
+                <div class="panel-header">
+                    <h3>Project Team Chat</h3>
+                    <button class="panel-toggle" id="toggle-right" title="Collapse panel">☰</button>
+                </div>
+                <span class="collapsed-label">Team Chat</span>
+                <div class="panel-content" style="display:flex; flex-direction:column; flex:1; overflow:hidden;">
+                    <div id="ws-chat-messages" class="ws-chat-messages">
+                        <p class="loading">Loading chat...</p>
+                    </div>
+                    <div class="ws-chat-input">
+                        <input type="text" id="ws-chat-input" placeholder="Type a message..." style="flex:1;">
+                        <button id="btn-send-chat" class="btn primary-btn">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- CodeMirror JS dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/clike/clike.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/xml/xml.min.js"></script>
+
+    <script>
+        const API_URL = '/api';
+        const urlParams = new URLSearchParams(window.location.search);
+        const projectId = urlParams.get('id');
+
+        // Guard Check
+        const userStr = localStorage.getItem('currentUser');
+        if (!userStr) window.location.href = 'login.html';
+        const currentUser = JSON.parse(userStr);
+
+        if (!projectId) {
+            alert("No project selected!");
+            window.location.href = 'index.html';
+        }
+
+        // Elements
+        const wsChatMessages = document.getElementById('ws-chat-messages');
+        const wsChatInput = document.getElementById('ws-chat-input');
+        const btnSendChat = document.getElementById('btn-send-chat');
+        const btnSaveNotes = document.getElementById('btn-save-notes');
+        const btnRunCode = document.getElementById('btn-run-code');
+        const editorLang = document.getElementById('editor-lang');
+        const wsOutput = document.getElementById('ws-output');
+
+        // Initialize CodeMirror
+        const editor = CodeMirror.fromTextArea(document.getElementById('ws-notes'), {
+            lineNumbers: true,
+            mode: "javascript",
+            theme: "dracula",
+            indentUnit: 4,
+            matchBrackets: true
+        });
+
+        editorLang.addEventListener('change', (e) => {
+            editor.setOption("mode", e.target.value);
+        });
+
+        // Load Details
+        async function loadProjectDetails() {
+            try {
+                const res = await fetch(`${API_URL}/projects/${projectId}`);
+                if (!res.ok) throw new Error("Not found");
+                const p = await res.json();
+                
+                // Guard access
+                const isOwner = p.creator && p.creator.id === currentUser.id;
+                
+                // Fetch applications to see if user is accepted
+                let isAccepted = false;
+                try {
+                    const appsRes = await fetch(`${API_URL}/projects/${projectId}/applications`);
+                    const apps = await appsRes.json();
+                    isAccepted = apps.some(a => a.userId === currentUser.id && a.status === 'ACCEPTED');
+                } catch(err) {}
+
+                if (!isOwner && !isAccepted) {
+                    alert("Access Denied: You must be the project owner or an ACCEPTED teammate to enter the Workspace.");
+                    window.location.href = "index.html";
+                    return;
+                }
+
+                document.getElementById('ws-title').textContent = p.title;
+                document.getElementById('ws-desc').textContent = p.description;
+                document.getElementById('ws-skills').innerHTML = p.requiredSkills.map(s => `<span class="skill-tag">${s}</span>`).join('');
+                document.getElementById('ws-creator').textContent = p.creator ? p.creator.name : 'Unknown';
+
+                // Build team members list
+                const membersEl = document.getElementById('ws-members');
+                const acceptedApps = [];
+                try {
+                    const allApps = await (await fetch(`${API_URL}/projects/${projectId}/applications`)).json();
+                    allApps.filter(a => a.status === 'ACCEPTED').forEach(a => acceptedApps.push(a));
+                } catch(e) {}
+
+                // Helper: initials avatar
+                const avatar = (name, bg) => {
+                    const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+                    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:${bg};font-size:0.7rem;font-weight:700;flex-shrink:0;">${initials}</span>`;
+                };
+                const memberRow = (avatarHtml, name, badge, badgeColor) =>
+                    `<div style="display:flex;align-items:center;gap:0.5rem;padding:0.3rem 0.5rem;border-radius:8px;background:rgba(255,255,255,0.04);">
+                        ${avatarHtml}
+                        <span style="font-size:0.85rem;flex:1;">${name}</span>
+                        <span style="font-size:0.65rem;padding:0.1rem 0.4rem;border-radius:999px;background:${badgeColor};color:#fff;font-weight:600;">${badge}</span>
+                    </div>`;
+
+                let membersHtml = memberRow(avatar(p.creator ? p.creator.name : '?', '#7c3aed'), p.creator ? p.creator.name : 'Unknown', 'OWNER', '#7c3aed');
+                if (acceptedApps.length === 0) {
+                    membersHtml += `<p style="font-size:0.78rem;color:var(--text-muted);margin:0.3rem 0 0 0;">No teammates yet.</p>`;
+                } else {
+                    const colors = ['#0891b2','#059669','#d97706','#dc2626','#7c3aed','#db2777'];
+                    acceptedApps.forEach((a, i) => {
+                        membersHtml += memberRow(avatar(a.applicantName || '?', colors[i % colors.length]), a.applicantName || 'Unknown', 'MEMBER', colors[i % colors.length]);
+                    });
+                }
+                membersEl.innerHTML = membersHtml;
+
+                
+                let linksHtml = '';
+                if(p.githubLink) linksHtml += `<a href="${p.githubLink}" target="_blank" class="skill-tag" style="background:#333;color:white;text-decoration:none;">GitHub</a>`;
+                if(p.linkedinLink) linksHtml += `<a href="${p.linkedinLink}" target="_blank" class="skill-tag" style="background:#0077b5;color:white;text-decoration:none;">LinkedIn</a>`;
+                document.getElementById('ws-links').innerHTML = linksHtml || '<span style="color:var(--text-muted)">None provided</span>';
+
+                editor.setValue(p.sharedNotes || '// Write collaborative code here...\n');
+
+            } catch(e) {
+                alert("Failed to load project details.");
+            }
+        }
+
+        // Load Chat
+        async function loadChat() {
+            try {
+                const res = await fetch(`${API_URL}/projects/${projectId}/messages`);
+                const messages = await res.json();
+                
+                wsChatMessages.innerHTML = '';
+                if(messages.length === 0) {
+                    wsChatMessages.innerHTML = '<p class="text-muted">No messages yet. Say hello!</p>';
+                } else {
+                    messages.forEach(m => {
+                        const isMe = m.senderName === currentUser.name;
+                        const time = new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                        wsChatMessages.innerHTML += `
+                            <div class="message-bubble ${isMe ? 'message-sent' : 'message-received'}">
+                                <div style="font-size:0.7rem; opacity:0.7; margin-bottom:0.2rem;">${m.senderName}</div>
+                                <div>${m.content}</div>
+                                <div class="message-time">${time}</div>
+                            </div>
+                        `;
+                    });
+                    wsChatMessages.scrollTop = wsChatMessages.scrollHeight;
+                }
+            } catch(e) {
+                console.error("Failed to load chat.");
+            }
+        }
+
+        // Event Listeners
+        btnSaveNotes.addEventListener('click', async () => {
+            const btnOriginal = btnSaveNotes.textContent;
+            btnSaveNotes.textContent = "Saving...";
+            try {
+                await fetch(`${API_URL}/projects/${projectId}/notes`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'text/plain'},
+                    body: editor.getValue()
+                });
+                btnSaveNotes.textContent = "Saved!";
+                setTimeout(() => btnSaveNotes.textContent = btnOriginal, 2000);
+            } catch(e) {
+                alert("Failed to save code.");
+                btnSaveNotes.textContent = btnOriginal;
+            }
+        });
+
+        // Run Code via Piston API
+        btnRunCode.addEventListener('click', async () => {
+            const code = editor.getValue();
+            let mode = editorLang.value;
+            let pistonLang = 'javascript';
+            
+            if (mode === 'python') pistonLang = 'python';
+            if (mode === 'text/x-java') pistonLang = 'java';
+            
+            if (mode === 'xml') {
+                wsOutput.textContent = "HTML/XML cannot be executed in this terminal. Use JS, Java, or Python.";
+                return;
+            }
+
+            wsOutput.textContent = "Running code on backend server...";
+            try {
+                const res = await fetch(`${API_URL}/execute`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        language: pistonLang,
+                        code: code
+                    })
+                });
+                const data = await res.json();
+                
+                if (data.error) {
+                    wsOutput.textContent = "System Error:\n" + data.error;
+                } else if (!data.success) {
+                    wsOutput.textContent = "Program Error/Exception:\n" + data.output;
+                } else {
+                    wsOutput.textContent = data.output || "Program finished with no output.";
+                }
+            } catch (err) {
+                wsOutput.textContent = "Error connecting to execution engine.";
+            }
+        });
+
+        btnSendChat.addEventListener('click', async () => {
+            const text = wsChatInput.value.trim();
+            if(!text) return;
+            try {
+                await fetch(`${API_URL}/projects/${projectId}/messages`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ senderName: currentUser.name, content: text })
+                });
+                wsChatInput.value = '';
+                loadChat();
+            } catch(e) {
+                alert("Failed to send message.");
+            }
+        });
+        
+        wsChatInput.addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') btnSendChat.click();
+        });
+
+        // --- Panel Collapse Logic ---
+        const layout    = document.querySelector('.workspace-layout');
+        const panelLeft  = document.getElementById('panel-left');
+        const panelRight = document.getElementById('panel-right');
+        let leftCollapsed  = false;
+        let rightCollapsed = false;
+
+        function updateLayoutClass() {
+            layout.classList.remove('left-collapsed','right-collapsed','both-collapsed');
+            if (leftCollapsed && rightCollapsed) layout.classList.add('both-collapsed');
+            else if (leftCollapsed)  layout.classList.add('left-collapsed');
+            else if (rightCollapsed) layout.classList.add('right-collapsed');
+            // Refresh CodeMirror so it redraws at new width
+            setTimeout(() => editor.refresh(), 360);
+        }
+
+        document.getElementById('toggle-left').addEventListener('click', () => {
+            leftCollapsed = !leftCollapsed;
+            panelLeft.classList.toggle('collapsed', leftCollapsed);
+            updateLayoutClass();
+        });
+
+        document.getElementById('toggle-right').addEventListener('click', () => {
+            rightCollapsed = !rightCollapsed;
+            panelRight.classList.toggle('collapsed', rightCollapsed);
+            updateLayoutClass();
+        });
+
+        // Fullscreen editor button — collapses both panels at once
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            const goFull = !(leftCollapsed && rightCollapsed);
+            leftCollapsed  = goFull;
+            rightCollapsed = goFull;
+            panelLeft.classList.toggle('collapsed',  goFull);
+            panelRight.classList.toggle('collapsed', goFull);
+            document.getElementById('btn-fullscreen').textContent = goFull ? '⊡' : '⛶';
+            updateLayoutClass();
+        });
+
+        // Polling
+        setInterval(loadChat, 5000);
+
+        // Init
+        loadProjectDetails();
+        loadChat();
+    </script>
+</body>
+</html>
+

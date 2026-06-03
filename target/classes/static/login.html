@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - DevCollab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .auth-container {
+            display: flex;
+            min-height: 100vh;
+            align-items: center;
+            justify-content: center;
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 400px;
+            padding: 2.5rem;
+            text-align: center;
+        }
+        .auth-card h2 {
+            border: none;
+            margin-bottom: 0.5rem;
+        }
+        .auth-tabs {
+            display: flex;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .auth-tab {
+            flex: 1;
+            padding: 1rem;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.3s;
+        }
+        .auth-tab.active {
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+            font-weight: 600;
+        }
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="background-elements">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <div class="auth-container">
+        <div class="auth-card glass-panel">
+            <div class="logo" style="margin-bottom: 2rem;">Dev<span>Collab</span></div>
+            
+            <div class="auth-tabs">
+                <div class="auth-tab active" id="tab-login">Login</div>
+                <div class="auth-tab" id="tab-register">Register</div>
+            </div>
+
+            <!-- Login Form -->
+            <form id="form-login" class="auth-form active">
+                <div class="form-group" style="text-align: left;">
+                    <label for="login-email">Email</label>
+                    <input type="email" id="login-email" required placeholder="alice@example.com" value="alice@example.com">
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" required placeholder="password" value="password">
+                </div>
+                <button type="submit" class="btn primary-btn w-100">Sign In</button>
+            </form>
+
+            <!-- Register Form -->
+            <form id="form-register" class="auth-form">
+                <div class="form-group" style="text-align: left;">
+                    <label for="reg-name">Full Name</label>
+                    <input type="text" id="reg-name" required placeholder="John Doe">
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="reg-email">Email</label>
+                    <input type="email" id="reg-email" required placeholder="john@example.com">
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="reg-password">Password</label>
+                    <input type="password" id="reg-password" required placeholder="Create a password">
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="reg-title">Professional Title</label>
+                    <input type="text" id="reg-title" required placeholder="Frontend Developer">
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="reg-bio">Bio</label>
+                    <textarea id="reg-bio" required rows="2" placeholder="Tell us about yourself..."></textarea>
+                </div>
+                <div class="form-group" style="text-align: left;">
+                    <label for="reg-skills">Skills (comma separated)</label>
+                    <input type="text" id="reg-skills" required placeholder="Java, React">
+                </div>
+                <button type="submit" class="btn secondary-btn w-100">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api';
+        
+        // Check if already logged in
+        if (localStorage.getItem('currentUser')) {
+            window.location.href = '/';
+        }
+
+        // Tabs
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const formLogin = document.getElementById('form-login');
+        const formRegister = document.getElementById('form-register');
+
+        tabLogin.addEventListener('click', () => {
+            tabLogin.classList.add('active'); tabRegister.classList.remove('active');
+            formLogin.classList.add('active'); formRegister.classList.remove('active');
+        });
+        tabRegister.addEventListener('click', () => {
+            tabRegister.classList.add('active'); tabLogin.classList.remove('active');
+            formRegister.classList.add('active'); formLogin.classList.remove('active');
+        });
+
+        // Auth handlers
+        formLogin.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            try {
+                const res = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (res.ok) {
+                    const user = await res.json();
+                    localStorage.setItem('currentUser', JSON.stringify(user));
+                    window.location.href = '/';
+                } else {
+                    alert('Invalid credentials!');
+                }
+            } catch (error) {
+                alert('Login failed.');
+            }
+        });
+
+        formRegister.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const profile = {
+                name: document.getElementById('reg-name').value,
+                email: document.getElementById('reg-email').value,
+                password: document.getElementById('reg-password').value,
+                title: document.getElementById('reg-title').value,
+                bio: document.getElementById('reg-bio').value,
+                skills: document.getElementById('reg-skills').value.split(',').map(s => s.trim())
+            };
+
+            try {
+                const res = await fetch(`${API_URL}/users`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(profile)
+                });
+                if (res.ok) {
+                    const savedProfile = await res.json();
+                    localStorage.setItem('currentUser', JSON.stringify(savedProfile));
+                    window.location.href = '/';
+                } else {
+                    alert('Registration failed.');
+                }
+            } catch (error) {
+                alert('Registration failed.');
+            }
+        });
+    </script>
+</body>
+</html>

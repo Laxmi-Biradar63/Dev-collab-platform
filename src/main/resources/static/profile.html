@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - DevCollab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .profile-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding: 2rem;
+        }
+        .profile-info h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            border: none;
+        }
+        .profile-info p {
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+        .logout-btn {
+            background: transparent;
+            border: 1px solid #ef4444;
+            color: #ef4444;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .logout-btn:hover {
+            background: #ef4444;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="background-elements">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <nav class="navbar glass-panel">
+        <div class="logo">Dev<span>Collab</span></div>
+        <ul class="nav-links">
+            <li><span id="nav-username" style="color:var(--text-muted)"></span></li>
+            <li><a href="index.html" id="nav-dashboard">Dashboard</a></li>
+            <li><a href="profile.html" class="active" id="nav-profile">My Profile</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <div class="profile-header glass-panel">
+            <div class="profile-info">
+                <h1 id="p-name">Loading...</h1>
+                <p id="p-title"></p>
+                <p id="p-bio"></p>
+                <div class="skill-tags" id="p-skills"></div>
+            </div>
+            <div>
+                <button id="btn-logout" class="logout-btn">Log Out</button>
+            </div>
+        </div>
+
+        <section class="projects-section glass-panel">
+            <h2>Projects I've Posted</h2>
+            <div id="my-projects-container" class="card-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <p class="loading">Loading projects...</p>
+            </div>
+        </section>
+
+        <!-- My Applications Status Section -->
+        <section class="projects-section glass-panel" style="margin-top: 2rem;">
+            <h2>My Applications</h2>
+            <p style="color:var(--text-muted); margin-bottom:1rem; font-size:0.9rem;">Track the status of projects you've applied to join.</p>
+            <div id="my-applications-container" class="card-container">
+                <p class="text-muted">Loading your applications...</p>
+            </div>
+        </section>
+
+        <!-- Manage Applicants Section -->
+        <section class="projects-section glass-panel" style="margin-top: 2rem;">
+            <h2>Manage Project Applicants</h2>
+            <div id="applicants-container" class="card-container">
+                <p class="text-muted">Loading applicants...</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Edit Project Modal -->
+    <div id="modal-project" class="modal">
+        <div class="modal-content glass-panel">
+            <span class="close-btn" id="close-project-modal">&times;</span>
+            <h2>Edit Project</h2>
+            <form id="form-project">
+                <input type="hidden" id="edit-project-id">
+                <div class="form-group">
+                    <label for="project-title">Project Title</label>
+                    <input type="text" id="project-title" required>
+                </div>
+                <div class="form-group">
+                    <label for="project-desc">Description</label>
+                    <textarea id="project-desc" required rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="project-skills">Required Skills (comma separated)</label>
+                    <input type="text" id="project-skills" required>
+                </div>
+                <div class="form-group">
+                    <label for="project-github">GitHub Repository Link (Optional)</label>
+                    <input type="url" id="project-github">
+                </div>
+                <div class="form-group">
+                    <label for="project-linkedin">LinkedIn Post/Link (Optional)</label>
+                    <input type="url" id="project-linkedin">
+                </div>
+                <button type="submit" class="btn primary-btn w-100">Save Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = '/api';
+        
+        // Guard Check
+        const userStr = localStorage.getItem('currentUser');
+        if (!userStr) {
+            window.location.href = 'login.html';
+        }
+        const currentUser = JSON.parse(userStr);
+
+        // Populate Nav & Profile
+        document.getElementById('nav-username').textContent = `Hi, ${currentUser.name}`;
+        document.getElementById('p-name').textContent = currentUser.name;
+        document.getElementById('p-title').textContent = currentUser.title || '';
+        document.getElementById('p-bio').textContent = currentUser.bio || '';
+        if(currentUser.skills) {
+            document.getElementById('p-skills').innerHTML = currentUser.skills.map(s => `<span class="skill-tag">${s}</span>`).join('');
+        }
+
+        // Logout
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            localStorage.removeItem('currentUser');
+            window.location.href = 'login.html';
+        });
+
+        // Load My Projects
+        async function loadMyProjects() {
+            const container = document.getElementById('my-projects-container');
+            try {
+                const res = await fetch(`${API_URL}/users/${currentUser.id}/projects`);
+                const projects = await res.json();
+                
+                if(projects.length === 0) {
+                    container.innerHTML = '<p class="text-muted">You have not posted any projects yet.</p>';
+                    return;
+                }
+
+                container.innerHTML = '';
+                projects.forEach(project => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <div class="card-title">${project.title}</div>
+                        <div class="card-desc">${project.description}</div>
+                        <div class="skill-tags">
+                            ${project.requiredSkills.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+                        </div>
+                        <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+                            <button class="btn secondary-btn btn-edit-proj" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;" data-id="${project.id}">Edit</button>
+                            <a href="workspace.html?id=${project.id}" class="btn primary-btn" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; text-decoration: none;">Workspace</a>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+
+                document.querySelectorAll('.btn-edit-proj').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const id = parseInt(e.target.getAttribute('data-id'));
+                        const project = projects.find(p => p.id === id);
+                        if(project) {
+                            document.getElementById('edit-project-id').value = project.id;
+                            document.getElementById('project-title').value = project.title;
+                            document.getElementById('project-desc').value = project.description;
+                            document.getElementById('project-skills').value = project.requiredSkills.join(', ');
+                            document.getElementById('project-github').value = project.githubLink || '';
+                            document.getElementById('project-linkedin').value = project.linkedinLink || '';
+                            document.getElementById('modal-project').classList.add('active');
+                        }
+                    });
+                });
+                
+                loadApplicantsForMyProjects(projects);
+            } catch(e) {
+                container.innerHTML = '<p class="text-muted" style="color:red;">Failed to load projects.</p>';
+            }
+        }
+
+        async function loadApplicantsForMyProjects(myProjects) {
+            const container = document.getElementById('applicants-container');
+            container.innerHTML = '';
+            
+            if(myProjects.length === 0) {
+                container.innerHTML = '<p class="text-muted">You have no posted projects.</p>';
+                return;
+            }
+
+            for(const proj of myProjects) {
+                try {
+                    const res = await fetch(`${API_URL}/projects/${proj.id}/applications`);
+                    const apps = await res.json();
+                    
+                    if(apps.length > 0) {
+                        const projSection = document.createElement('div');
+                        projSection.style.marginBottom = '1.5rem';
+                        projSection.innerHTML = `<h4 style="color:var(--primary); margin-bottom:0.5rem;">${proj.title}</h4>`;
+                        
+                        apps.forEach(app => {
+                            const appCard = document.createElement('div');
+                            appCard.className = 'card';
+                            appCard.style.padding = '1rem';
+                            appCard.style.display = 'flex';
+                            appCard.style.justifyContent = 'space-between';
+                            appCard.style.alignItems = 'center';
+                            
+                            let actions = '';
+                            if(app.status === 'PENDING') {
+                                actions = `
+                                    <button class="btn btn-accept" style="background:#10b981; color:white; padding:0.3rem 0.6rem; border:none; border-radius:4px; cursor:pointer;" data-id="${app.id}">Accept</button>
+                                    <button class="btn btn-reject" style="background:#ef4444; color:white; padding:0.3rem 0.6rem; border:none; border-radius:4px; cursor:pointer;" data-id="${app.id}">Reject</button>
+                                `;
+                            } else {
+                                actions = `<span style="font-weight:bold; color: ${app.status === 'ACCEPTED' ? '#10b981' : '#ef4444'}">${app.status}</span>`;
+                            }
+
+                            appCard.innerHTML = `
+                                <div>
+                                    <div style="font-weight:bold;">${app.applicantName || 'Unknown Applicant'}</div>
+                                    <div style="font-size:0.8rem; color:var(--text-muted);">${app.message || 'No message provided.'}</div>
+                                </div>
+                                <div style="display:flex; gap:0.5rem;">
+                                    ${actions}
+                                </div>
+                            `;
+                            projSection.appendChild(appCard);
+                        });
+                        container.appendChild(projSection);
+                    }
+                } catch (e) {
+                    console.error("Failed to load apps for project", proj.id);
+                }
+            }
+
+            if(container.innerHTML === '') {
+                container.innerHTML = '<p class="text-muted">No applications received yet.</p>';
+            }
+
+            // Bind accept/reject buttons
+            document.querySelectorAll('.btn-accept').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const appId = e.target.getAttribute('data-id');
+                    await updateAppStatus(appId, 'ACCEPTED');
+                });
+            });
+            document.querySelectorAll('.btn-reject').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const appId = e.target.getAttribute('data-id');
+                    await updateAppStatus(appId, 'REJECTED');
+                });
+            });
+        }
+
+        async function updateAppStatus(appId, status) {
+            try {
+                await fetch(`${API_URL}/applications/${appId}/status`, {
+                    method: 'PUT',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(status)
+                });
+                loadMyProjects(); // reload everything to show updated status
+            } catch(e) {
+                alert("Failed to update status.");
+            }
+        }
+
+        document.getElementById('close-project-modal').addEventListener('click', () => {
+            document.getElementById('modal-project').classList.remove('active');
+        });
+
+        document.getElementById('form-project').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-project-id').value;
+            const project = {
+                title: document.getElementById('project-title').value,
+                description: document.getElementById('project-desc').value,
+                requiredSkills: document.getElementById('project-skills').value.split(',').map(s => s.trim()),
+                githubLink: document.getElementById('project-github').value || null,
+                linkedinLink: document.getElementById('project-linkedin').value || null
+            };
+
+            try {
+                const res = await fetch(`${API_URL}/projects/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(project)
+                });
+                if (res.ok) {
+                    document.getElementById('modal-project').classList.remove('active');
+                    loadMyProjects();
+                } else {
+                    alert('Failed to update project.');
+                }
+            } catch (error) {
+                alert('Failed to update project.');
+            }
+        });
+
+        // Load My Applications (status view for applicants)
+        async function loadMyApplications() {
+            const container = document.getElementById('my-applications-container');
+            try {
+                const res = await fetch(`${API_URL}/users/${currentUser.id}/applications`);
+                const apps = await res.json();
+
+                if (apps.length === 0) {
+                    container.innerHTML = '<p class="text-muted">You have not applied to any projects yet.</p>';
+                    return;
+                }
+
+                container.innerHTML = '';
+                apps.forEach(app => {
+                    const statusColor = app.status === 'ACCEPTED' ? '#10b981' : app.status === 'REJECTED' ? '#ef4444' : '#f59e0b';
+                    const statusIcon  = app.status === 'ACCEPTED' ? '✅' : app.status === 'REJECTED' ? '❌' : '⏳';
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:1rem;';
+                    card.innerHTML = `
+                        <div>
+                            <div style="font-weight:bold; margin-bottom:0.3rem;">${app.projectTitle || 'Unknown Project'}</div>
+                            <div style="font-size:0.8rem; color:var(--text-muted);">${app.message || 'No message sent.'}</div>
+                        </div>
+                        <div style="text-align:center; min-width:100px;">
+                            <div style="font-size:1.4rem;">${statusIcon}</div>
+                            <div style="font-weight:bold; color:${statusColor}; font-size:0.85rem;">${app.status}</div>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            } catch(e) {
+                container.innerHTML = '<p class="text-muted" style="color:red;">Failed to load your applications.</p>';
+            }
+        }
+
+        loadMyProjects();
+        loadMyApplications();
+    </script>
+</body>
+</html>

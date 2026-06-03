@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DevCollab - Connect & Build</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div class="background-elements">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <nav class="navbar glass-panel">
+        <div class="logo">Dev<span>Collab</span></div>
+        <ul class="nav-links">
+            <li><span id="nav-username" style="color:var(--text-muted)"></span></li>
+            <li><a href="/" class="active" id="nav-dashboard">Dashboard</a></li>
+            <li><a href="#" id="nav-inbox">Inbox <span id="inbox-badge" class="badge" style="display:none">0</span></a></li>
+            <li><a href="profile.html" id="nav-profile">My Profile</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        <header class="page-header">
+            <h1>Discover Projects & Top Talent</h1>
+            <p>Your next big collaboration starts here.</p>
+        </header>
+
+        <section class="actions-section">
+            <button id="btn-post-project" class="btn primary-btn">Post a Project</button>
+        </section>
+
+        <div class="grid-layout">
+            <section class="projects-section glass-panel">
+                <h2>Active Projects</h2>
+                <div id="projects-container" class="card-container">
+                    <p class="loading">Loading projects...</p>
+                </div>
+            </section>
+
+            <section class="matches-section glass-panel">
+                <h2>Top Matches</h2>
+                <p class="subtitle">Select a project to see recommended developers.</p>
+                <div id="matches-container" class="card-container">
+                    <!-- Matches will appear here -->
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div id="modal-project" class="modal">
+        <div class="modal-content glass-panel">
+            <span class="close-btn" id="close-project-modal">&times;</span>
+            <h2>Post a New Project</h2>
+            <form id="form-project">
+                <div class="form-group">
+                    <label for="project-title">Project Title</label>
+                    <input type="text" id="project-title" required placeholder="e.g., E-commerce Platform">
+                </div>
+                <div class="form-group">
+                    <label for="project-desc">Description</label>
+                    <textarea id="project-desc" required rows="4" placeholder="Describe the project..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="project-skills">Required Skills (comma separated)</label>
+                    <input type="text" id="project-skills" required placeholder="Java, Spring Boot, React">
+                </div>
+                <div class="form-group">
+                    <label for="project-github">GitHub Repository Link (Optional)</label>
+                    <input type="url" id="project-github" placeholder="https://github.com/... ">
+                </div>
+                <div class="form-group">
+                    <label for="project-linkedin">LinkedIn Post/Link (Optional)</label>
+                    <input type="url" id="project-linkedin" placeholder="https://linkedin.com/...">
+                </div>
+                <button type="submit" class="btn primary-btn w-100">Submit Project</button>
+            </form>
+        </div>
+    </div>
+
+
+
+    <!-- Inbox Modal -->
+    <div id="modal-inbox" class="modal">
+        <div class="modal-content glass-panel" style="max-width: 800px; display: flex; height: 80vh; padding: 0;">
+            <span class="close-btn" id="close-inbox-modal" style="z-index: 10;">&times;</span>
+            <div class="inbox-sidebar">
+                <h3 style="padding: 1.5rem; border-bottom: 1px solid var(--glass-border);">Conversations</h3>
+                <div id="conversations-list" class="conversations-list">
+                    <p class="text-muted" style="padding: 1rem;">Select a user to chat...</p>
+                </div>
+            </div>
+            <div class="inbox-chat" id="chat-area" style="display: none;">
+                <div class="chat-header">
+                    <h3 id="chat-with-name">Chat</h3>
+                </div>
+                <div class="chat-messages" id="chat-messages">
+                    <!-- Messages go here -->
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Type a message..." />
+                    <button id="btn-send-message" class="btn primary-btn">Send</button>
+                </div>
+            </div>
+            <div class="inbox-empty" id="chat-empty">
+                <p class="text-muted">Select a conversation to start messaging.</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js?v=2"></script>
+</body>
+</html>
