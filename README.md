@@ -264,3 +264,16 @@ By providing an all-in-one workspace, DevCollab contributes toward making softwa
 <img width="1280" height="960" alt="4" src="https://github.com/user-attachments/assets/02799f89-55a2-45b6-b1ef-8a5360ddc00f" />
 <img width="1280" height="960" alt="5" src="https://github.com/user-attachments/assets/aca43fe5-1d3e-48b4-af44-a4c6077c3e1a" />
 <img width="1280" height="960" alt="6" src="https://github.com/user-attachments/assets/bc2a0ac0-c8c1-42c6-a3f6-9d530946450e" />
+
+
+
+
+https://github.com/user-attachments/assets/b960d4cc-9dfa-413e-a011-87afed12ab5a
+
+
+
+
+
+
+
+
